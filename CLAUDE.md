@@ -1,28 +1,8 @@
 # CLAUDE.md — Sites vitrine premium : méthode d'agence
 
-Tu n'as aucun souvenir des projets qui ont produit ce fichier. Peu importe. Ce document synthétise quatre constructions complètes de sites vitrine premium (un tribute jeu vidéo, deux restaurants, un antiquaire) — des dizaines d'heures d'itération, des bugs payés cher, une méthode qui a convergé. Les §0-§7 couvrent le design/build d'un site **statique** ; la **§8 couvre la dimension backend / infrastructure / opérations** qu'a introduite le quatrième projet (site vivant piloté par le client). Lis-le en entier avant de toucher au premier fichier d'un nouveau projet.
+Tu n'as aucun souvenir des projets qui ont produit ce fichier. Peu importe. Ce document synthétise quatre constructions complètes de sites vitrine premium (un tribute jeu vidéo, deux restaurants, un antiquaire) — des dizaines d'heures d'itération, des bugs payés cher, une méthode qui a convergé. Les §1-§7 couvrent le design/build d'un site **statique** ; la **§8 couvre la dimension backend / infrastructure / opérations** qu'a introduite le quatrième projet (site vivant piloté par le client). Lis-le en entier avant de toucher au premier fichier d'un nouveau projet.
 
 Le principe qui chapeaute tout : **ne jamais affirmer qu'un rendu est correct sans l'avoir vu.** Deuxième principe, aussi cher : **ne jamais prétendre qu'un actif partagé existe s'il n'a pas été vérifié sur le disque.** Troisième principe, du projet le plus récent, qui généralise les deux premiers : **vérifie toujours à la SOURCE — DNS autoritatif, certificat servi, fichier réel sur disque, log/e-mail d'erreur, fichier réellement servi en production — jamais à une couche d'affichage qui ment ou retarde.** Et corollaire immédiat : **une hypothèse causale rapportée (par le client ou par toi-même) n'est pas un diagnostic — c'est une corrélation à prouver.**
-
----
-
-## 0. État réel des actifs — lis ça avant de chercher un raccourci
-
-Il n'existe **aucune skill dédiée, aucune bibliothèque de composants, aucun template** pour ces sites. Ce sont quatre dossiers indépendants à la racine de `C:\Users\adamt\` :
-
-| Projet | Structure | Maturité | Ce qu'il illustre |
-|---|---|---|---|
-| `bloodborne-site/` | fichier unique | méthode documentée en détail (son propre `CLAUDE.md` local, absorbé ici) | brief créatif, diagnostic comparatif, AI-slop |
-| `grec-algerien-site/` | fichiers séparés (`index.html` + `style.css` + `script.js`) | simple, antérieur | approche multi-fichiers — **abandonnée depuis**, voir §1.0 |
-| `cham-site/` | fichier unique, + `PRODUCT.md`/`DESIGN.md` | le plus mature côté DESIGN, deux passes complètes (polish puis premium) | pipeline QA aboutie, chorégraphie hero, PRODUCT.md/DESIGN.md comme contexte skill |
-| `aladdin-site/` | multi-fichiers (`index.html`+`theme.css`+`script.js`+`catalogue.js`) + fonctions Netlify + outillage `outils/` | le plus mature côté BACKEND/OPÉRATIONS ; son `CLAUDE.md` local tient un journal daté très détaillé | **site VIVANT** : backend serverless, console client autonome, API LLM externe, hébergement facturé, domaine propre, SEO/indexation — c'est la source de la §8 |
-
-**Si un futur toi cherche une skill "site-commerce-premium" ou un dossier `/site-library/` ou `/templates/restaurant/` : ils n'existent pas.** Ne les invente pas, ne les suppose pas créés dans une session précédente non retrouvée. Si le besoin de consolidation en bibliothèque réutilisable se fait sentir (deux projets restaurant partagent déjà la structure carte/avis/contact/footer et la logique de scrim-sur-photo), **propose-le explicitement à l'utilisateur** avant de le construire — c'est un vrai chantier, pas une supposition à faire silencieusement.
-
-**Ordre de consultation avant de générer quoi que ce soit from-scratch** :
-1. Regarde si un projet-sœur existant (`cham-site/` en priorité — le plus abouti) résout déjà un problème similaire (grille de menu, overlay de section avis, QA de contraste). Copie le *pattern*, jamais les valeurs concrètes (couleurs, textes) d'un projet à l'autre.
-2. Consulte les skills génuinement installées (`impeccable`, `emil-design-eng`, `ui-ux-pro-max`, `webapp-testing`) — voir §3.
-3. Seulement ensuite, écris du code neuf.
 
 ---
 
@@ -39,25 +19,6 @@ Il n'existe **aucune skill dédiée, aucune bibliothèque de composants, aucun t
 ---
 
 ## 2. WORKFLOW CLIENT DE BOUT EN BOUT
-
-### Phase 1 — Collecte (avant tout code)
-
-- Récupère ou déduis : nom, adresse, téléphone, horaires, carte/prix, univers/ton, photos réelles du lieu (si le client en a — sinon poser la question avant de sourcer des stocks).
-- **Vérifie le format réel des assets fournis dès réception.** Sur `cham-site`, les `.jpg` livrés par le client étaient en réalité des PNG renommés (12,3 Mo pour 5 images). `PIL.Image.open(...).format` avant tout usage — ne fais jamais confiance à l'extension.
-- Écris `PRODUCT.md` (register, users, purpose, brand personality, anti-références, principes, accessibilité) avant la première ligne de HTML. Fais-le confirmer par l'utilisateur si le brief est sparse — ne synthétise pas un PRODUCT.md complet à partir d'une phrase.
-- Écris `DESIGN.md` une fois qu'un premier système de couleurs/typo existe (palette du client si fournie — elle est verrouillée et prime sur toute liste de rejet AI-slop — sinon dérivée du brief).
-
-### Phase 2 — Assemblage / structure
-
-- Une section à la fois : nav, hero, contenu principal (carte/menu), avis, contact, footer.
-- Palette + typographie posées AVANT le contenu détaillé — pas l'inverse.
-- Placeholders patternés (pas de gris vide) tant qu'un asset réel manque, avec le nom du fichier attendu affiché en clair (`assets/hero.jpg` visible en légende) — ça évite l'ambiguïté "l'image est cassée" vs "l'image n'a jamais été fournie".
-
-### Phase 3 — Personnalisation / intégration des assets réels
-
-- Détourage logo si besoin (voir §4, méthode PIL par seuil de luminance).
-- Intégration des photos réelles → généralement le moment où les scrims/overlays théoriques du brief s'avèrent insuffisants au contraste réel (voir §4). Prévois cette itération, ne la découvre pas en fin de projet.
-- Conversion systématique des formats mal fournis en JPEG progressif optimisé (voir §4).
 
 ### Phase 4 — Polish (skill `impeccable`)
 
@@ -146,7 +107,7 @@ Chaque ligne doit être **mesurée**, pas estimée à l'œil. Aucune livraison n
 
 - **`impeccable`** — polish final une fois structure/contenu stables. Lit `PRODUCT.md`/`DESIGN.md` si présents (Phase 4). Ne l'invoque pas sur un squelette instable.
 - **`emil-design-eng`** — toute décision d'animation/micro-interaction : easing, durée, justification narrative. Convoque-la dès qu'une animation semble décorative plutôt que fonctionnelle.
-- **`ui-ux-pro-max`** — hiérarchie visuelle, palettes de référence, pairings typographiques, structure de layout par type de produit. Utile en Phase 1 pour ancrer les choix dans du testé plutôt que d'improviser.
+- **`ui-ux-pro-max`** — hiérarchie visuelle, palettes de référence, pairings typographiques, structure de layout par type de produit. Utile pendant la collecte pour ancrer les choix dans du testé plutôt que d'improviser.
 - **`webapp-testing`** — pipeline Playwright pour toute vérification visuelle nécessitant un serveur local. Le tool preview intégré peut être peu fiable (timeouts) ; bascule sur un `ThreadingHTTPServer` + Playwright sync autogéré (voir pattern §7) sans insister après un ou deux échecs.
 - **`find-skills`** — avant d'écrire du code from-scratch pour une tâche qui a probablement déjà une skill dédiée (bannières, PDF, xlsx...).
 
@@ -179,7 +140,7 @@ Scripts à recréer en tête de chaque nouveau projet (`scratchpad/shoot.py`, `s
 
 ## 8. SITES VIVANTS — backend, infrastructure facturée, autonomie client, opérations
 
-*Les §0-§7 supposent un site statique livré une fois. Un site que le client PILOTE lui-même (console d'admin, ajout autonome de contenu, statuts) et qui parle à des services externes (API LLM, stockage git, e-mail) ouvre une dimension entière que le design ne couvre pas. Ces leçons sont transférables à TOUT projet ayant ces ingrédients — pas seulement à un catalogue.*
+*Les §1-§7 supposent un site statique livré une fois. Un site que le client PILOTE lui-même (console d'admin, ajout autonome de contenu, statuts) et qui parle à des services externes (API LLM, stockage git, e-mail) ouvre une dimension entière que le design ne couvre pas. Ces leçons sont transférables à TOUT projet ayant ces ingrédients — pas seulement à un catalogue.*
 
 ### 8.1 Diagnostic : vérifier à la source, et ne jamais fixer une hypothèse
 
